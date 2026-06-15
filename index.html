@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>血行動態モニタ — 動脈圧ライン + スワンガンツ</title>
+<style>
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;background:#0B0F14;}
+.hd-app{--bg:#0B0F14;--panel:#131A22;--panel2:#1A2530;--well:#0E141B;--line:#243240;
+  --ink:#E8EEF2;--dim:#8A9BA8;--faint:#5C6B78;--ok:#46D6A0;--warn:#F6A33B;--crit:#FF6B6B;
+  background:var(--bg);color:var(--ink);min-height:100vh;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5;}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code","Roboto Mono",Menlo,monospace;
+  font-variant-numeric:tabular-nums;}
+.hd-wrap{max-width:1180px;margin:0 auto;padding:0 16px 64px;}
+.hd-head{position:sticky;top:0;z-index:20;background:rgba(11,15,20,.86);
+  backdrop-filter:blur(8px);border-bottom:1px solid var(--line);margin:0 -16px;padding:14px 16px 0;}
+.hd-title{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.hd-pulse{width:34px;height:18px;flex:none;}
+.hd-h1{font-size:17px;font-weight:700;letter-spacing:.2px;margin:0;}
+.hd-sub{color:var(--dim);font-size:11.5px;margin:1px 0 0;letter-spacing:.3px;}
+.hd-chip{margin-left:auto;font-size:10.5px;color:var(--warn);border:1px solid #4a3a1e;
+  background:#1d150a;padding:4px 9px;border-radius:999px;letter-spacing:.3px;}
+.hd-tabs{display:flex;gap:2px;margin-top:12px;}
+.hd-tab{appearance:none;background:none;border:none;color:var(--dim);font:inherit;
+  font-size:13px;padding:9px 14px;cursor:pointer;border-bottom:2px solid transparent;letter-spacing:.3px;}
+.hd-tab:hover{color:var(--ink);}
+.hd-tab[data-on="1"]{color:var(--ink);border-bottom-color:#3ea6ff;font-weight:600;}
+.hd-grid{display:grid;grid-template-columns:340px 1fr;gap:16px;margin-top:18px;}
+@media(max-width:880px){.hd-grid{grid-template-columns:1fr;}.hd-head{position:static;}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;}
+.card-h{display:flex;align-items:center;gap:8px;padding:11px 14px;border-bottom:1px solid var(--line);}
+.card-h h3{margin:0;font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--dim);}
+.card-b{padding:14px;}
+.ch-group{margin-bottom:14px;}
+.ch-lab{display:flex;align-items:center;gap:8px;margin-bottom:7px;}
+.ch-dot{width:8px;height:8px;border-radius:2px;flex:none;}
+.ch-tag{font-size:10px;font-weight:700;letter-spacing:1px;}
+.ch-name{font-size:12px;color:var(--dim);}
+.fld-row{display:flex;gap:8px;}
+.fld{flex:1;min-width:0;}
+.fld label{display:block;font-size:10.5px;color:var(--faint);margin-bottom:3px;letter-spacing:.3px;}
+.fld .in{display:flex;align-items:baseline;background:var(--well);border:1px solid var(--line);
+  border-radius:8px;padding:7px 9px;transition:border-color .15s;}
+.fld .in:focus-within{border-color:#3a536b;}
+.fld input{flex:1;min-width:0;background:none;border:none;outline:none;color:var(--ink);
+  font:inherit;font-size:16px;font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums;}
+.fld input::placeholder{color:#3b4a57;}
+.fld .u{font-size:10px;color:var(--faint);margin-left:6px;flex:none;}
+.presets{display:flex;flex-wrap:wrap;gap:6px;}
+.preset{appearance:none;background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  font:inherit;font-size:11.5px;padding:6px 10px;border-radius:7px;cursor:pointer;letter-spacing:.2px;}
+.preset:hover{border-color:#3a536b;background:#22303d;}
+.preset.clear{color:var(--dim);}
+.tile-grp{margin-bottom:14px;}
+.tile-grp:last-child{margin-bottom:0;}
+.tile-grp-h{font-size:10.5px;letter-spacing:.6px;color:var(--faint);text-transform:uppercase;margin:0 2px 7px;}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;}
+.tile{background:var(--well);border:1px solid var(--line);border-radius:9px;padding:9px 10px;position:relative;}
+.tile.na{opacity:.5;}
+.tile-l{font-size:10px;color:var(--dim);letter-spacing:.4px;display:flex;justify-content:space-between;}
+.tile-v{font-size:21px;font-weight:600;margin-top:2px;line-height:1.1;}
+.tile-u{font-size:9.5px;color:var(--faint);}
+.tile-r{font-size:9px;color:var(--faint);margin-top:3px;}
+.v-ok{color:var(--ink);} .v-warn{color:var(--warn);} .v-crit{color:var(--crit);} .v-na{color:var(--faint);}
+.arrow{font-size:11px;}
+.quad-wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;}
+.quad-info{flex:1;min-width:200px;}
+.state-badge{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:8px;
+  font-size:13px;font-weight:700;border:1px solid;}
+.state-desc{margin:10px 0 0;font-size:12.5px;color:var(--dim);}
+.pat{border:1px solid var(--line);border-radius:9px;padding:11px 12px;margin-bottom:9px;background:var(--well);}
+.pat.on{border-color:#5a2b2b;background:#1c1011;}
+.pat-h{display:flex;align-items:center;gap:8px;}
+.pat-name{font-weight:700;font-size:13px;}
+.pat-flag{margin-left:auto;font-size:10px;font-weight:700;letter-spacing:.5px;padding:2px 8px;border-radius:999px;}
+.pat-flag.on{background:#3a1414;color:#ff9a9a;border:1px solid #5a2b2b;}
+.pat-flag.off{background:#10181f;color:var(--faint);border:1px solid var(--line);}
+.pat-desc{font-size:12px;color:var(--dim);margin:7px 0 0;}
+.mgmt{margin:8px 0 0;padding:0;list-style:none;}
+.mgmt li{font-size:12px;color:var(--ink);padding:3px 0 3px 16px;position:relative;}
+.mgmt li:before{content:"›";position:absolute;left:2px;color:#3ea6ff;font-weight:700;}
+.tg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;}
+.tg{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--dim);cursor:pointer;
+  background:var(--well);border:1px solid var(--line);border-radius:7px;padding:7px 9px;user-select:none;}
+.tg input{appearance:none;width:15px;height:15px;border:1.5px solid var(--faint);border-radius:4px;flex:none;
+  position:relative;cursor:pointer;}
+.tg input:checked{background:#3ea6ff;border-color:#3ea6ff;}
+.tg input:checked:after{content:"✓";position:absolute;inset:0;display:flex;align-items:center;
+  justify-content:center;color:#04121e;font-size:11px;font-weight:900;}
+.tg:has(input:checked){color:var(--ink);border-color:#2a4256;}
+.tg-sub{font-size:10px;color:var(--faint);margin-left:2px;}
+.hints{margin:0;padding:0;list-style:none;}
+.hints li{font-size:12px;padding:5px 0 5px 18px;position:relative;border-bottom:1px solid var(--line);color:var(--ink);}
+.hints li:last-child{border-bottom:none;}
+.hints li:before{content:"";position:absolute;left:2px;top:11px;width:6px;height:6px;border-radius:50%;background:#2DD4BF;}
+.hints b{color:#ffd27a;font-weight:700;}
+.summary{font-size:12.5px;color:var(--ink);background:var(--well);border:1px solid var(--line);
+  border-left:3px solid #3ea6ff;border-radius:8px;padding:11px 13px;}
+.wv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;}
+.wv{background:var(--well);border:1px solid var(--line);border-radius:10px;overflow:hidden;}
+.wv-h{padding:9px 12px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);}
+.wv-t{font-weight:700;font-size:13px;}
+.wv-svg{display:block;width:100%;background:repeating-linear-gradient(0deg,transparent,transparent 19px,#16202b 19px,#16202b 20px),
+  repeating-linear-gradient(90deg,transparent,transparent 19px,#16202b 19px,#16202b 20px);}
+.wv-note{padding:9px 12px;font-size:11.5px;color:var(--dim);border-top:1px solid var(--line);}
+.wv-note b{color:#ffd27a;font-weight:600;}
+.sec-h{font-size:13px;font-weight:700;color:var(--ink);margin:0 0 4px;letter-spacing:.3px;}
+.sec-p{font-size:11.5px;color:var(--dim);margin:0 0 14px;}
+.ref-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px;}
+@media(max-width:880px){.ref-grid{grid-template-columns:1fr;}}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px;}
+.tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);}
+.tbl th{color:var(--dim);font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;font-weight:600;}
+.tbl td.mono{color:var(--ink);}
+.tbl tr:hover td{background:#10181f;}
+.matrix{width:100%;border-collapse:collapse;font-size:12px;}
+.matrix th,.matrix td{padding:9px 8px;border:1px solid var(--line);text-align:center;}
+.matrix th{background:#10181f;color:var(--dim);font-size:10.5px;letter-spacing:.4px;}
+.matrix td:first-child{text-align:left;font-weight:600;background:#10181f;color:var(--ink);}
+.up{color:var(--crit);font-weight:700;} .dn{color:#5AA9FF;font-weight:700;} .nm{color:var(--dim);}
+.note{font-size:11.5px;color:var(--dim);margin-top:10px;}
+.disc{margin-top:22px;padding:13px 15px;border:1px solid var(--line);border-radius:10px;
+  background:var(--well);color:var(--dim);font-size:11.5px;line-height:1.6;}
+.disc b{color:var(--warn);}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;}}
+</style>
+</head>
+<body>
+<div id="app" class="hd-app"></div>
+<script>
+(function(){
+"use strict";
+
+/* チャンネルカラー（ベッドサイドモニタの慣習） */
+var CH = { art:"#FF5D5D", pap:"#FFC53D", cvp:"#5AA9FF", pcwp:"#2DD4BF", co:"#C084FC", svo2:"#34D399" };
+
+var PRESETS = {
+  "正常":      { height:170,weight:65,hr:80, sbp:120,dbp:70,cvp:4, pas:22,pad:10,pcwp:10,co:5.5,svo2:72 },
+  "低容量性":   { height:165,weight:60,hr:122,sbp:84, dbp:60,cvp:2, pas:15,pad:6, pcwp:5, co:3.0,svo2:57 },
+  "心原性":     { height:170,weight:70,hr:112,sbp:85, dbp:60,cvp:14,pas:40,pad:24,pcwp:26,co:2.8,svo2:50 },
+  "敗血症性":   { height:168,weight:64,hr:125,sbp:82, dbp:40,cvp:6, pas:20,pad:10,pcwp:9, co:8.5,svo2:82 },
+  "タンポナーデ":{ height:170,weight:68,hr:120,sbp:90, dbp:72,cvp:18,pas:34,pad:20,pcwp:19,co:2.6,svo2:55 },
+  "肺塞栓":     { height:172,weight:72,hr:115,sbp:95, dbp:65,cvp:16,pas:52,pad:30,pcwp:10,co:2.9,svo2:56 },
+  "右室梗塞":   { height:170,weight:70,hr:68, sbp:95, dbp:65,cvp:15,pas:24,pad:11,pcwp:10,co:3.2,svo2:60 }
+};
+var EMPTY = { height:"",weight:"",hr:"",sbp:"",dbp:"",cvp:"",pas:"",pad:"",pcwp:"",co:"",svo2:"" };
+var KEYS = Object.keys(EMPTY);
+
+var TG_ART = [["paradox","奇脈","吸気で収縮期圧 >10↓"],["alternans","交互脈","振幅が1拍毎交互"],["parvus","立ち上がり鈍麻","parvus et tardus"]];
+var TG_RA  = [["bigA","大きなa波",""],["cannonA","cannon a波",""],["bigVra","大きなv波",""],["bluntY","y谷の鈍化",""],["steepY","急峻なy谷(M/W)",""],["kussmaul","Kussmaul徴候",""]];
+var TG_PCWP= [["bigVpcwp","大きなv波","→ MR示唆"]];
+
+var READOUT = [
+  { h:"心拍出・前後負荷", items:[
+    { k:"ci",  l:"CI",   u:"L/min/m²",   cfg:{range:[2.5,4.0],crit:{lo:2.0}}, d:2 },
+    { k:"sv",  l:"SV",   u:"mL",         cfg:{range:[60,100]},               d:0 },
+    { k:"svi", l:"SVI",  u:"mL/m²",      cfg:{range:[33,47]},                d:0 },
+    { k:"svr", l:"SVR",  u:"dyn·s·cm⁻⁵", cfg:{range:[800,1200],crit:{lo:600}},d:0 },
+    { k:"svri",l:"SVRI", u:"·m²",        cfg:{range:[1970,2390]},            d:0 }
+  ]},
+  { h:"圧", items:[
+    { k:"map", l:"MAP",     u:"mmHg", cfg:{range:[70,105],crit:{lo:60}}, d:0 },
+    { k:"pp",  l:"脈圧",     u:"mmHg", cfg:{range:[30,50]},              d:0 },
+    { k:"mpap",l:"平均PA圧", u:"mmHg", cfg:{range:[10,20],crit:{hi:35}}, d:0 },
+    { k:"bsa", l:"BSA",     u:"m²",   cfg:{range:[1.4,2.2]},            d:2 }
+  ]},
+  { h:"肺循環・右心", items:[
+    { k:"pvrW",  l:"PVR",      u:"Wood単位", cfg:{range:[0,2],crit:{hi:4}},     d:1 },
+    { k:"tpg",   l:"TPG",      u:"mmHg",    cfg:{range:[0,12]},                d:0 },
+    { k:"dpg",   l:"DPG",      u:"mmHg",    cfg:{range:[0,7]},                 d:0 },
+    { k:"papi",  l:"PAPi",     u:"指数",     cfg:{range:[1.85,99],crit:{lo:1.0}},d:2 },
+    { k:"raPcwp",l:"RAP/PCWP", u:"比",       cfg:{range:[0,0.63]},             d:2 }
+  ]},
+  { h:"灌流", items:[
+    { k:"cpo", l:"CPO",  u:"W", cfg:{range:[1.0,99],crit:{lo:0.6}},      d:2 },
+    { k:"svo2",l:"SvO₂", u:"%", cfg:{range:[65,75],crit:{lo:50,hi:85}},  d:0 }
+  ]}
+];
+
+/* ---------- ユーティリティ ---------- */
+function num(s){ if(s===""||s===null||s===undefined) return null; var n=parseFloat(s); return isFinite(n)?n:null; }
+function fmt(v,d){ return (v===null||v===undefined)?"—":v.toFixed(d); }
+function statusOf(v,cfg){
+  if(v===null||v===undefined) return "na";
+  var lo=cfg.range[0], hi=cfg.range[1], c=cfg.crit||{};
+  if(v<lo) return v<(c.lo!=null?c.lo:-Infinity)?"crit-low":"warn-low";
+  if(v>hi) return v>(c.hi!=null?c.hi:Infinity)?"crit-high":"warn-high";
+  return "ok";
+}
+function stClass(s){ return s==="ok"?"v-ok":s==="na"?"v-na":s.indexOf("crit")===0?"v-crit":"v-warn"; }
+function stArrow(s){ return /high$/.test(s)?"▲":/low$/.test(s)?"▼":""; }
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+/* ---------- 計算エンジン ---------- */
+function compute(raw){
+  var i={}; KEYS.forEach(function(k){ i[k]=num(raw[k]); });
+  var bsa = (i.height>0&&i.weight>0)? Math.sqrt(i.height*i.weight/3600) : null;
+  var map = (i.sbp!==null&&i.dbp!==null)? (i.sbp+2*i.dbp)/3 : null;
+  var pp  = (i.sbp!==null&&i.dbp!==null)? i.sbp-i.dbp : null;
+  var mpap= (i.pas!==null&&i.pad!==null)? (i.pas+2*i.pad)/3 : null;
+  var ci  = (i.co!==null&&bsa)? i.co/bsa : null;
+  var sv  = (i.co!==null&&i.hr>0)? i.co*1000/i.hr : null;
+  var svi = (sv!==null&&bsa)? sv/bsa : null;
+  var svr = (map!==null&&i.cvp!==null&&i.co>0)? (map-i.cvp)*80/i.co : null;
+  var svri= (map!==null&&i.cvp!==null&&ci>0)? (map-i.cvp)*80/ci : null;
+  var pvrW= (mpap!==null&&i.pcwp!==null&&i.co>0)? (mpap-i.pcwp)/i.co : null;
+  var pvr = (pvrW!==null)? pvrW*80 : null;
+  var cpo = (map!==null&&i.co!==null)? map*i.co/451 : null;
+  var tpg = (mpap!==null&&i.pcwp!==null)? mpap-i.pcwp : null;
+  var dpg = (i.pad!==null&&i.pcwp!==null)? i.pad-i.pcwp : null;
+  var papi= (i.pas!==null&&i.pad!==null&&i.cvp>0)? (i.pas-i.pad)/i.cvp : null;
+  var raPcwp=(i.cvp!==null&&i.pcwp>0)? i.cvp/i.pcwp : null;
+  var m={}; for(var k in i) m[k]=i[k];
+  m.bsa=bsa;m.map=map;m.pp=pp;m.mpap=mpap;m.ci=ci;m.sv=sv;m.svi=svi;m.svr=svr;m.svri=svri;
+  m.pvr=pvr;m.pvrW=pvrW;m.cpo=cpo;m.tpg=tpg;m.dpg=dpg;m.papi=papi;m.raPcwp=raPcwp;
+  return m;
+}
+
+/* ---------- 象限（Nohria-Stevenson / Forrester） ---------- */
+function quadrant(m){
+  if(m.ci===null||m.pcwp===null) return null;
+  var wet=m.pcwp>18, cold=m.ci<2.2;
+  if(!cold&&!wet) return {id:"A",label:"ウォーム & ドライ",color:"var(--ok)",bg:"#0f2018",border:"#1f5540",
+    title:"代償 / 正常範囲",forrester:"Forrester I",desc:"灌流・うっ血ともに代償されています。",
+    mgmt:["原疾患の治療を継続し、過剰な介入を避ける","循環作動薬や補助デバイスは漸減（ウィーニング）を検討","トレンドの監視を継続"]};
+  if(!cold&&wet) return {id:"B",label:"ウォーム & ウェット",color:"var(--warn)",bg:"#211806",border:"#5a3f15",
+    title:"肺うっ血（灌流は保持）",forrester:"Forrester II",desc:"灌流は保たれるが左房圧上昇による肺うっ血があります。",
+    mgmt:["ループ利尿薬による除水でうっ血を是正","血圧に余裕があれば血管拡張薬（硝酸薬・ニトロプルシド等）で前/後負荷を軽減","基礎心疾患・容量過多の原因評価"]};
+  if(cold&&!wet) return {id:"L",label:"コールド & ドライ",color:"#5AA9FF",bg:"#0b1a26",border:"#1d4a6b",
+    title:"低灌流 / 前負荷不足",forrester:"Forrester III",desc:"前負荷不足または末梢低灌流。相対的・絶対的な容量不足を示唆します。",
+    mgmt:["晶質液による容量負荷を慎重に試行し反応性を評価（SVV/PPV・受動的下肢挙上）","過剰輸液を回避し、改善が乏しければ心機能・血管トーンを再評価","出血・脱水など喪失源の検索"]};
+  return {id:"C",label:"コールド & ウェット",color:"var(--crit)",bg:"#1c0d0d",border:"#5a2222",
+    title:"心原性ショック",forrester:"Forrester IV",desc:"ポンプ失調とうっ血の併存。心原性ショックの典型像です。",
+    mgmt:["強心薬（ドブタミン / ミルリノン）で心拍出を改善","低血圧合併時は昇圧（ノルアドレナリン）で臓器灌流圧を確保","灌流回復後に利尿でうっ血を是正","進行例・反応不良では機械的循環補助（IABP / Impella / VA-ECMO）を早期検討","CPO < 0.6 W は予後不良の指標"]};
+}
+
+/* ---------- 病態パターン検出 ---------- */
+function detectPatterns(m,tg){
+  function has(){ for(var a=0;a<arguments.length;a++){ var k=arguments[a]; if(m[k]===null||m[k]===undefined) return false; } return true; }
+  function eq(a,b,t){ return Math.abs(a-b)<=t; }
+  var P=[];
+  // 心タンポナーデ
+  (function(){
+    var active=false;
+    if(has("cvp","pad","pcwp")){
+      var equalize = eq(m.cvp,m.pad,4)&&eq(m.cvp,m.pcwp,4)&&eq(m.pad,m.pcwp,4);
+      active = equalize && m.cvp>=12;
+    }
+    if(tg.bluntY&&tg.paradox) active=true;
+    P.push({id:"tamp",name:"心タンポナーデ",active:active,
+      desc:"心嚢液貯留による拡張障害。右房圧・右室拡張末期圧・PA拡張期圧・PCWPの均等化、y谷の鈍化、奇脈が特徴。",
+      mgmt:["心エコーで確認、心嚢穿刺 / ドレナージが根本治療","それまでは容量負荷で前負荷を維持","過度なPEEP・利尿・血管拡張は前負荷を下げ増悪させるため回避"]});
+  })();
+  // 肺塞栓 / 急性右心不全
+  (function(){
+    var active=false;
+    if(has("pvrW","cvp","pcwp")) active = m.pvrW>3 && m.cvp>=10 && m.pcwp<=18 && (m.ci===null||m.ci<2.5);
+    P.push({id:"pe",name:"肺塞栓 / 急性右心不全",active:active,
+      desc:"後負荷急増による右室不全。PA圧・PVR上昇、CVP上昇、PCWP正常〜低値、PAPi低下を伴う。",
+      mgmt:["適応に応じ抗凝固、血栓溶解 / カテーテル治療 / 外科的摘除","前負荷は最適化（過剰輸液はかえって右室を悪化させる）","ノルアドレナリンで体血圧を維持し右冠灌流を確保","肺血管拡張（吸入NO / プロスタサイクリン）やミルリノン / ドブタミンを考慮","重症例はVA-ECMO"]});
+  })();
+  // 右室梗塞
+  (function(){
+    var active=false;
+    if(has("cvp","pcwp","raPcwp")) active = m.cvp>=10 && m.pcwp<=15 && m.raPcwp>0.8 && (m.mpap===null||m.mpap<25);
+    if(tg.kussmaul && has("cvp") && m.cvp>=10) active = active||true;
+    P.push({id:"rvmi",name:"右室梗塞",active:active,
+      desc:"下壁梗塞に合併する右室機能低下。CVP上昇・肺うっ血なし（PCWP正常〜低値）・低拍出。RAP/PCWP > 0.8 が示唆的。",
+      mgmt:["前負荷を維持（容量負荷）","硝酸薬・利尿薬・モルヒネは前負荷を下げるため回避 / 慎重に","徐脈・房室同期消失で増悪 → AV同期を維持（必要ならペーシング）","改善しなければ強心薬、再灌流療法を急ぐ"]});
+  })();
+  // 血液分布異常性
+  (function(){
+    var active=false;
+    if(has("svr")){
+      var lowSvr=m.svr<800, highFlow=(m.ci===null||m.ci>=2.5), highSvo2=(m.svo2===null||m.svo2>=70);
+      active = lowSvr && (m.svr<600 || (highFlow&&highSvo2));
+    }
+    P.push({id:"dist",name:"血液分布異常性ショック（敗血症性など）",active:active,
+      desc:"血管拡張による後負荷低下。SVR低値、心拍出は代償性に正常〜高値、SvO2高値のことが多い。",
+      mgmt:["初期輸液蘇生（反応性を評価しながら）","第一選択昇圧薬はノルアドレナリン（MAP ≥ 65 mmHg 目標）","不応性にバソプレシン併用、相対的副腎不全にステロイドを考慮","感染源のコントロール（敗血症の場合）"]});
+  })();
+  // 低容量性
+  (function(){
+    var active=false;
+    if(has("cvp","pcwp","svr")) active = m.cvp<=5 && m.pcwp<=8 && m.svr>1200 && (m.ci===null||m.ci<2.5);
+    P.push({id:"hypo",name:"低容量性ショック",active:active,
+      desc:"前負荷低下（CVP・PCWP低値）に低拍出・高SVRを伴う。出血・脱水・サードスペース喪失など。",
+      mgmt:["原因に応じた容量補充（出血なら輸血・止血）","輸液反応性を確認しながら投与","喪失源の検索と是正"]});
+  })();
+  // 肺高血圧
+  (function(){
+    var active=false, sub="";
+    if(has("mpap")){
+      active = m.mpap>=25;
+      if(active && m.pcwp!==null){
+        if(m.pcwp<=15) sub="前毛細血管性（PCWP ≤ 15・PVR上昇）を示唆";
+        else sub="後毛細血管性（左心疾患・PCWP > 15）を示唆"+(m.dpg!==null?("／DPG "+fmt(m.dpg,0)+"mmHg"):"");
+      }
+    }
+    P.push({id:"ph",name:"肺高血圧",active:active,
+      desc:"平均PA圧 ≥ 25 mmHg。"+(sub?sub+"。":"PCWP・PVR・DPGで前毛細血管性 / 後毛細血管性を鑑別。"),
+      mgmt:["前 / 後毛細血管性の鑑別（PCWP・PVR・DPG）","原因に応じた専門的管理（左心不全治療 / 肺血管拡張薬 等）","右心機能の評価と保護"]});
+  })();
+  return P;
+}
+
+/* ---------- 波形からの示唆 ---------- */
+function waveformHints(tg,m){
+  var H=[];
+  if(tg.paradox&&tg.bluntY) H.push(["奇脈 + y谷鈍化","<b>心タンポナーデ</b>を強く示唆。心エコーで確認を。"]);
+  else if(tg.paradox) H.push(["奇脈（吸気時に収縮期圧 >10mmHg低下）","心タンポナーデ・重症喘息 / COPD・高度の低容量を鑑別。"]);
+  if(tg.alternans) H.push(["交互脈（1拍ごとに振幅が交互）","<b>高度の左室収縮障害</b>を示唆。"]);
+  if(tg.parvus) H.push(["立ち上がり鈍麻（pulsus parvus et tardus）","大動脈弁狭窄・低1回拍出量を示唆。"]);
+  if(tg.bigA) H.push(["RA波で大きなa波","右室コンプライアンス低下・三尖弁狭窄・肺高血圧を示唆。"]);
+  if(tg.cannonA) H.push(["cannon a波","房室解離（完全房室ブロック・心室頻拍・接合部調律）を示唆。"]);
+  if(tg.bigVra) H.push(["RA波で大きなv波","三尖弁逆流を示唆。"]);
+  if(tg.bluntY&&!tg.paradox) H.push(["RA波でy谷の鈍化","心タンポナーデを示唆。"]);
+  if(tg.steepY) H.push(["急峻なy谷（M / W型）","収縮性心膜炎・右室梗塞・拘束型を示唆。"]);
+  if(tg.kussmaul) H.push(["Kussmaul徴候（吸気時にCVP上昇）","収縮性心膜炎・右室梗塞 / 右心不全を示唆。"]);
+  if(tg.bigVpcwp) H.push(["PCWP波で大きなv波","<b>僧帽弁逆流</b>（特に急性MR）を示唆。"]);
+  return H;
+}
+
+/* ---------- SvO2の解釈 ---------- */
+function svo2Note(v){
+  if(v===null) return null;
+  if(v<50) return "著明な低下：酸素需給の重大な不均衡（低心拍出・貧血・低酸素血症・消費亢進）。";
+  if(v<65) return "低下：酸素供給低下 / 抽出亢進。心拍出低下を示唆し嫌気性代謝のリスク。";
+  if(v<=75) return "正常範囲。";
+  if(v<=80) return "やや高値。";
+  return "上昇：末梢での酸素利用低下（敗血症・シャント・ミトコンドリア障害）、高心拍出、カテーテル楔入による偽高値、低体温などを鑑別。";
+}
+
+/* ---------- 波形描画 ---------- */
+function smoothPath(p){
+  if(p.length<2) return "";
+  var d="M "+p[0][0]+" "+p[0][1];
+  for(var i=0;i<p.length-1;i++){
+    var p0=p[i-1]||p[i], p1=p[i], p2=p[i+1], p3=p[i+2]||p2;
+    var c1x=p1[0]+(p2[0]-p0[0])/6, c1y=p1[1]+(p2[1]-p0[1])/6;
+    var c2x=p2[0]-(p3[0]-p1[0])/6, c2y=p2[1]-(p3[1]-p1[1])/6;
+    d+=" C "+c1x.toFixed(1)+" "+c1y.toFixed(1)+" "+c2x.toFixed(1)+" "+c2y.toFixed(1)+" "+p2[0].toFixed(1)+" "+p2[1].toFixed(1);
+  }
+  return d;
+}
+var BEAT={
+  art:[[0,.27],[.05,.95],[.11,1],[.22,.66],[.33,.55],[.37,.45],[.41,.53],[.46,.5],[.62,.4],[.82,.31],[1,.27]],
+  ra:[[0,.55],[.09,.78],[.16,.6],[.22,.7],[.3,.44],[.46,.5],[.58,.74],[.7,.5],[.82,.34],[.9,.46],[1,.55]],
+  rv:[[0,.14],[.05,.92],[.1,1],[.28,.86],[.38,.34],[.45,.12],[.6,.17],[.85,.24],[1,.14]],
+  pa:[[0,.46],[.05,.92],[.1,1],[.3,.76],[.36,.6],[.4,.54],[.44,.61],[.6,.53],[.85,.48],[1,.46]],
+  pcwp:[[0,.5],[.12,.66],[.22,.52],[.5,.5],[.62,.63],[.78,.5],[1,.5]],
+  pcwpV:[[0,.5],[.1,.6],[.2,.5],[.45,.55],[.6,.96],[.74,.56],[.88,.5],[1,.5]],
+  raV:[[0,.5],[.09,.66],[.18,.55],[.3,.6],[.5,.97],[.7,.55],[.85,.42],[1,.5]],
+  tampRA:[[0,.6],[.1,.8],[.18,.58],[.3,.6],[.55,.76],[.7,.66],[.85,.62],[1,.6]],
+  constr:[[0,.55],[.08,.82],[.16,.4],[.26,.62],[.4,.8],[.5,.3],[.58,.6],[.7,.42],[.85,.58],[1,.55]]
+};
+function buildPts(beat,n,W,H,pad){
+  var pts=[];
+  for(var b=0;b<n;b++){ for(var idx=0;idx<beat.length;idx++){ if(b>0&&idx===0) continue;
+    var x=beat[idx][0], y=beat[idx][1];
+    pts.push([((b+x)/n)*W, H-pad-y*(H-2*pad)]); } }
+  return pts;
+}
+function buildMod(beat,n,W,H,pad,ampFn){
+  var pts=[];
+  for(var b=0;b<n;b++){ var a=ampFn(b);
+    for(var idx=0;idx<beat.length;idx++){ if(b>0&&idx===0) continue;
+      var x=beat[idx][0], y=beat[idx][1], ym=0.27+(y-0.27)*a;
+      pts.push([((b+x)/n)*W, H-pad-ym*(H-2*pad)]); } }
+  return pts;
+}
+function waveformSVG(kind,color){
+  var W=300,H=120,pad=12,d,extra="";
+  if(kind==="paradox"){
+    d=smoothPath(buildMod(BEAT.art,8,W,H,pad,function(b){return 1-0.28*Math.max(0,Math.sin((b/8)*Math.PI*2));}));
+  } else if(kind==="alternans"){
+    d=smoothPath(buildMod(BEAT.art,8,W,H,pad,function(b){return b%2===0?1:0.62;}));
+  } else if(kind==="overdamp"){
+    var pts=[[0,H-pad-0.4*(H-2*pad)],[40,H-pad-0.4*(H-2*pad)],[55,pad+4],[70,pad+4],[78,H-pad-0.55*(H-2*pad)],[110,H-pad-0.45*(H-2*pad)],[150,H-pad-0.42*(H-2*pad)]];
+    var beat=[[0,.42],[.12,.62],[.3,.6],[.55,.5],[.8,.44],[1,.42]];
+    buildPts(beat,2,W-150,H,pad).forEach(function(p){pts.push([p[0]+150,p[1]]);});
+    d=smoothPath(pts);
+  } else if(kind==="underdamp"){
+    var pts2=[[0,H-pad-0.4*(H-2*pad)],[40,H-pad-0.4*(H-2*pad)],[52,pad+4],[68,pad+4],[74,H-pad-0.7*(H-2*pad)],[80,pad+10],[88,H-pad-0.62*(H-2*pad)],[96,pad+22],[104,H-pad-0.5*(H-2*pad)],[120,H-pad-0.44*(H-2*pad)]];
+    var beat2=[[0,.42],[.05,1.05],[.1,.55],[.14,.85],[.2,.6],[.4,.5],[.7,.44],[1,.42]];
+    buildPts(beat2,2,W-130,H,pad).forEach(function(p){pts2.push([p[0]+130,Math.max(pad+2,p[1])]);});
+    d=smoothPath(pts2);
+  } else {
+    d=smoothPath(buildPts(BEAT[kind]||BEAT.art,3,W,H,pad));
+  }
+  if(kind==="tampRA"){
+    extra='<line x1="0" y1="'+(H-pad-0.62*(H-2*pad))+'" x2="'+W+'" y2="'+(H-pad-0.62*(H-2*pad))+'" stroke="'+CH.pap+'" stroke-width="1" stroke-dasharray="3 3" opacity=".45"/>'+
+          '<line x1="0" y1="'+(H-pad-0.6*(H-2*pad))+'" x2="'+W+'" y2="'+(H-pad-0.6*(H-2*pad))+'" stroke="'+CH.pcwp+'" stroke-width="1" stroke-dasharray="3 3" opacity=".45"/>';
+  }
+  return '<svg class="wv-svg" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" style="height:120px">'+extra+
+    '<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+}
+
+/* ============================================================
+   状態とレンダリング
+   ============================================================ */
+var state = { tab:"assess", raw:assign({},PRESETS["心原性"]), tg:{} };
+function assign(t,s){ for(var k in s) t[k]=s[k]; return t; }
+var app = document.getElementById("app");
+var main;
+
+function channelGroupHTML(color,tag,name,fields){
+  var f=fields.map(function(fl){
+    return '<div class="fld"><label>'+fl[1]+'</label><div class="in">'+
+      '<input type="number" inputmode="decimal" autocomplete="off" id="in-'+fl[0]+'" placeholder="'+fl[3]+'">'+
+      '<span class="u">'+fl[2]+'</span></div></div>';
+  }).join("");
+  return '<div class="ch-group"><div class="ch-lab"><span class="ch-dot" style="background:'+color+'"></span>'+
+    '<span class="ch-tag mono" style="color:'+color+'">'+tag+'</span><span class="ch-name">'+name+'</span></div>'+
+    '<div class="fld-row">'+f+'</div></div>';
+}
+function tgGridHTML(list){
+  return '<div class="tg-grid">'+list.map(function(t){
+    return '<label class="tg"><input type="checkbox" data-tg="'+t[0]+'"><span>'+t[1]+
+      (t[2]?'<span class="tg-sub"> '+t[2]+'</span>':'')+'</span></label>';
+  }).join("")+'</div>';
+}
+function assessShellHTML(){
+  var presetBtns = Object.keys(PRESETS).map(function(p){return '<button class="preset" data-preset="'+p+'">'+p+'</button>';}).join("")
+    + '<button class="preset clear" data-preset="__clear">クリア</button>';
+  return '<div class="hd-grid">'+
+    '<div class="card" style="align-self:start"><div class="card-h"><h3>測定値の入力</h3></div><div class="card-b">'+
+      '<div class="ch-group"><div class="presets">'+presetBtns+'</div></div>'+
+      channelGroupHTML(CH.art,"ABP","動脈圧",[["sbp","収縮期","mmHg","120"],["dbp","拡張期","mmHg","70"]])+
+      channelGroupHTML(CH.cvp,"CVP","中心静脈圧 / 右房圧",[["cvp","CVP（平均）","mmHg","4"]])+
+      channelGroupHTML(CH.pap,"PAP","肺動脈圧",[["pas","収縮期","mmHg","22"],["pad","拡張期","mmHg","10"]])+
+      channelGroupHTML(CH.pcwp,"PAOP","肺動脈楔入圧（PCWP）",[["pcwp","PCWP（平均）","mmHg","10"]])+
+      channelGroupHTML(CH.co,"CO","心拍出量（熱希釈法）",[["co","CO","L/min","5.0"],["hr","心拍数","bpm","80"]])+
+      channelGroupHTML(CH.svo2,"SvO₂","混合静脈血酸素飽和度（任意）",[["svo2","SvO₂","%","70"]])+
+      channelGroupHTML("#7c8b98","BSA","体表面積の算出（任意）",[["height","身長","cm","170"],["weight","体重","kg","65"]])+
+    '</div></div>'+
+    '<div style="display:flex;flex-direction:column;gap:16px">'+
+      '<div class="card"><div class="card-h"><h3>派生指標</h3><span style="margin-left:auto;font-size:10px;color:var(--faint)" class="mono">自動計算</span></div><div class="card-b" id="readout-body"></div></div>'+
+      '<div class="card"><div class="card-h"><h3>血行動態の象限（Nohria-Stevenson / Forrester）</h3></div><div class="card-b" id="quad-body"></div></div>'+
+      '<div class="card"><div class="card-h"><h3>波形所見（観察された場合にチェック）</h3></div><div class="card-b">'+
+        '<p class="tile-grp-h" style="color:'+CH.art+'">動脈圧波形</p>'+tgGridHTML(TG_ART)+
+        '<p class="tile-grp-h" style="color:'+CH.cvp+';margin-top:12px">右房 / CVP波形</p>'+tgGridHTML(TG_RA)+
+        '<p class="tile-grp-h" style="color:'+CH.pcwp+';margin-top:12px">PCWP波形</p>'+tgGridHTML(TG_PCWP)+
+      '</div></div>'+
+      '<div class="card"><div class="card-h"><h3>病態パターンの検出 <span id="pat-count"></span></h3></div><div class="card-b" id="patterns-body"></div></div>'+
+      '<div class="card" id="card-hints" style="display:none"><div class="card-h"><h3>波形・SvO₂からの示唆</h3></div><div class="card-b" id="hints-body"></div></div>'+
+    '</div></div>';
+}
+function readoutHTML(m){
+  return READOUT.map(function(g){
+    var tiles=g.items.map(function(it){
+      var s=statusOf(m[it.k],it.cfg);
+      var ac = s.indexOf("crit")===0?"var(--crit)":(s==="ok"||s==="na")?"transparent":"var(--warn)";
+      return '<div class="tile'+(s==="na"?" na":"")+'">'+
+        '<div class="tile-l"><span>'+it.l+'</span><span class="arrow" style="color:'+ac+'">'+stArrow(s)+'</span></div>'+
+        '<div class="tile-v mono '+stClass(s)+'">'+fmt(m[it.k],it.d)+'</div>'+
+        '<div class="tile-u">'+it.u+'</div>'+
+        '<div class="tile-r mono">正常 '+it.cfg.range[0]+'–'+it.cfg.range[1]+'</div></div>';
+    }).join("");
+    return '<div class="tile-grp"><p class="tile-grp-h">'+g.h+'</p><div class="tiles">'+tiles+'</div></div>';
+  }).join("");
+}
+function quadMapSVG(m,q){
+  var W=280,H=280,P=34, xMin=0,xMax=36,yMin=0.5,yMax=5;
+  function px(v){ return P+((Math.min(xMax,Math.max(xMin,v))-xMin)/(xMax-xMin))*(W-2*P); }
+  function py(v){ return H-P-((Math.min(yMax,Math.max(yMin,v))-yMin)/(yMax-yMin))*(H-2*P); }
+  var dx=px(18), dy=py(2.2), hasDot=(m.ci!==null&&m.pcwp!==null);
+  var dotx=hasDot?px(m.pcwp):0, doty=hasDot?py(m.ci):0, dotColor=q?q.color:"#fff";
+  var quads=[[P+4,P+4,CH.svo2,"A","正常"],[dx+6,P+4,"#F6A33B","B","うっ血"],[P+4,dy+6,CH.cvp,"L","低容量"],[dx+6,dy+6,"#FF6B6B","C","心原性"]];
+  var qlabels=quads.map(function(u){
+    return '<text x="'+u[0]+'" y="'+(u[1]+12)+'" fill="'+u[2]+'" font-size="13" font-weight="700" font-family="ui-monospace,monospace">'+u[3]+'</text>'+
+           '<text x="'+u[0]+'" y="'+(u[1]+25)+'" fill="#7c8b98" font-size="9">'+u[4]+'</text>';
+  }).join("");
+  var dot = hasDot? '<g transform="translate('+dotx+' '+doty+')"><circle r="11" fill="'+dotColor+'" opacity=".18"/><circle r="5.5" fill="'+dotColor+'" stroke="#0B0F14" stroke-width="1.5"/></g>' : "";
+  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:280px;max-width:100%;height:auto;flex:none">'+
+    '<rect x="'+P+'" y="'+P+'" width="'+(dx-P)+'" height="'+(dy-P)+'" fill="'+CH.svo2+'" opacity=".06"/>'+
+    '<rect x="'+dx+'" y="'+P+'" width="'+(W-P-dx)+'" height="'+(dy-P)+'" fill="#F6A33B" opacity=".07"/>'+
+    '<rect x="'+P+'" y="'+dy+'" width="'+(dx-P)+'" height="'+(H-P-dy)+'" fill="'+CH.cvp+'" opacity=".06"/>'+
+    '<rect x="'+dx+'" y="'+dy+'" width="'+(W-P-dx)+'" height="'+(H-P-dy)+'" fill="#FF6B6B" opacity=".08"/>'+
+    '<rect x="'+P+'" y="'+P+'" width="'+(W-2*P)+'" height="'+(H-2*P)+'" fill="none" stroke="#2b3b49" stroke-width="1"/>'+
+    '<line x1="'+dx+'" y1="'+P+'" x2="'+dx+'" y2="'+(H-P)+'" stroke="#3a4d5c" stroke-width="1" stroke-dasharray="4 4"/>'+
+    '<line x1="'+P+'" y1="'+dy+'" x2="'+(W-P)+'" y2="'+dy+'" stroke="#3a4d5c" stroke-width="1" stroke-dasharray="4 4"/>'+
+    qlabels+
+    '<text x="'+(W/2)+'" y="'+(H-8)+'" fill="#8A9BA8" font-size="9.5" text-anchor="middle">PCWP →（うっ血 wet）　|　境界 18 mmHg</text>'+
+    '<text x="12" y="'+(H/2)+'" fill="#8A9BA8" font-size="9.5" text-anchor="middle" transform="rotate(-90 12 '+(H/2)+')">CI ↑（灌流 warm）　|　境界 2.2</text>'+
+    dot+'</svg>';
+}
+function quadHTML(m,q){
+  var info;
+  if(q){
+    info='<span class="state-badge" style="color:'+q.color+';border-color:'+q.border+';background:'+q.bg+'">'+q.id+'・'+q.label+'</span>'+
+      '<p style="margin:8px 0 0;font-size:13px;font-weight:700">'+q.title+'<span style="color:var(--faint);font-weight:400;font-size:11px;margin-left:8px">'+q.forrester+'</span></p>'+
+      '<p class="state-desc">'+q.desc+'</p>'+
+      '<ul class="mgmt">'+q.mgmt.map(function(x){return '<li>'+x+'</li>';}).join("")+'</ul>';
+  } else {
+    info='<p class="state-desc">CI（心係数）とPCWPを入力すると、灌流（warm/cold）×うっ血（dry/wet）の象限に現在位置がプロットされます。</p>';
+  }
+  return '<div class="quad-wrap">'+quadMapSVG(m,q)+'<div class="quad-info">'+info+'</div></div>';
+}
+function patternsHTML(pats){
+  return pats.map(function(p){
+    return '<div class="pat'+(p.active?" on":"")+'">'+
+      '<div class="pat-h"><span class="pat-name" style="color:'+(p.active?"#ff9a9a":"var(--ink)")+'">'+p.name+'</span>'+
+      '<span class="pat-flag '+(p.active?"on":"off")+'">'+(p.active?"該当":"非該当")+'</span></div>'+
+      '<p class="pat-desc">'+p.desc+'</p>'+
+      (p.active?'<ul class="mgmt">'+p.mgmt.map(function(x){return '<li>'+x+'</li>';}).join("")+'</ul>':'')+
+    '</div>';
+  }).join("");
+}
+function hintsHTML(hints,m){
+  var sv=svo2Note(m.svo2);
+  if(hints.length===0 && !sv) return "";
+  var out="";
+  if(hints.length>0){
+    out+='<ul class="hints" style="margin-bottom:'+(sv?"12px":"0")+'">'+hints.map(function(h){
+      return '<li><strong style="color:var(--ink)">'+h[0]+'</strong> — '+h[1]+'</li>';
+    }).join("")+'</ul>';
+  }
+  if(sv){
+    out+='<div class="summary"><strong style="color:'+CH.svo2+'">SvO₂ '+fmt(m.svo2,0)+'%</strong> — '+sv+'</div>';
+  }
+  return out;
+}
+
+function renderResults(){
+  var m=compute(state.raw), q=quadrant(m), pats=detectPatterns(m,state.tg), hints=waveformHints(state.tg,m);
+  byId("readout-body").innerHTML = readoutHTML(m);
+  byId("quad-body").innerHTML = quadHTML(m,q);
+  byId("patterns-body").innerHTML = patternsHTML(pats);
+  var active=0; pats.forEach(function(p){ if(p.active) active++; });
+  byId("pat-count").innerHTML = active>0 ? '<span style="color:var(--crit);font-size:11px">'+active+'件 該当</span>' : "";
+  var hcard=byId("card-hints"), h=hintsHTML(hints,m);
+  if(h){ hcard.style.display=""; byId("hints-body").innerHTML=h; } else { hcard.style.display="none"; }
+}
+
+function buildAssess(){
+  main.innerHTML = assessShellHTML();
+  // 入力値を反映
+  KEYS.forEach(function(k){ var inp=byId("in-"+k); if(inp) inp.value = (state.raw[k]==null?"":state.raw[k]); });
+  // 入力リスナー（結果のみ再描画＝フォーカス維持）
+  KEYS.forEach(function(k){
+    var inp=byId("in-"+k);
+    if(inp) inp.addEventListener("input", function(e){ state.raw[k]=e.target.value; renderResults(); });
+  });
+  // プリセット
+  qAll("[data-preset]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var name=b.getAttribute("data-preset");
+      state.raw = (name==="__clear") ? assign({},EMPTY) : assign({},PRESETS[name]);
+      state.tg={};
+      KEYS.forEach(function(k){ var inp=byId("in-"+k); if(inp) inp.value=(state.raw[k]==null?"":state.raw[k]); });
+      qAll("[data-tg]").forEach(function(c){ c.checked=false; });
+      renderResults();
+    });
+  });
+  // トグル
+  qAll("[data-tg]").forEach(function(c){
+    c.checked = !!state.tg[c.getAttribute("data-tg")];
+    c.addEventListener("change", function(e){ state.tg[e.target.getAttribute("data-tg")]=e.target.checked; renderResults(); });
+  });
+  renderResults();
+}
+
+/* ---------- 波形タブ ---------- */
+function wvCardHTML(k,c,t,n,bold){
+  var note = bold ? '<b>'+(t.split("：")[1]||t)+'</b> — '+n : n;
+  return '<div class="wv"><div class="wv-h"><span class="ch-dot" style="background:'+c+'"></span><span class="wv-t">'+t+'</span></div>'+
+    waveformSVG(k,c)+'<div class="wv-note">'+note+'</div></div>';
+}
+function wavesHTML(){
+  var normals=[
+    ["ra",CH.cvp,"右房圧（RA / CVP）","a波（心房収縮）・c波・x谷・v波（心房充満）・y谷。正常2–6mmHg。"],
+    ["rv",CH.pap,"右室圧（RV）","鋭い収縮期波と低い拡張期、拡張早期の急速充満。15–25 / 0–8mmHg。"],
+    ["pa",CH.pap,"肺動脈圧（PA）","収縮期波の後にdicrotic notch、拡張期はRVより高い。15–25 / 8–15mmHg。"],
+    ["pcwp",CH.pcwp,"肺動脈楔入圧（PCWP）","減衰したa波・v波。左房圧を反映。正常6–12mmHg。"]
+  ];
+  var abnorm=[
+    ["pcwpV",CH.pcwp,"PCWP：大きなv波","僧帽弁逆流（特に急性MR）を示唆。"],
+    ["raV",CH.cvp,"RA：大きなv波","三尖弁逆流を示唆。c波とv波が癒合（CV波）。"],
+    ["tampRA",CH.cvp,"心タンポナーデ","y谷の鈍化と拡張期圧の均等化（破線＝PA / PCWPが同水準）。"],
+    ["constr",CH.cvp,"収縮性心膜炎（M / W型）","急峻で深いx谷・y谷。右室梗塞・拘束型でも類似。"],
+    ["paradox",CH.art,"奇脈（pulsus paradoxus）","吸気時に収縮期圧が低下。タンポナーデ・重症閉塞性肺疾患。"],
+    ["alternans",CH.art,"交互脈（pulsus alternans）","1拍ごとに振幅が交互。高度の左室収縮障害。"],
+    ["overdamp",CH.art,"オーバーダンピング","気泡・凝血・キンクで波形鈍麻 → 収縮期圧を過小評価。スクエア波テストで復帰が緩慢。"],
+    ["underdamp",CH.art,"アンダーダンピング","リンギングで収縮期圧を過大評価。スクエア波テストで複数回の振動。"]
+  ];
+  return '<div style="margin-top:18px">'+
+    '<p class="sec-h">スワンガンツ挿入時の正常波形</p>'+
+    '<p class="sec-p">カテーテルが右房 → 右室 → 肺動脈 → 楔入位へ進むにつれ波形が変化します。</p>'+
+    '<div class="wv-grid">'+normals.map(function(a){return wvCardHTML(a[0],a[1],a[2],a[3],false);}).join("")+'</div>'+
+    '<p class="sec-h" style="margin-top:24px">異常波形と示唆される病態</p>'+
+    '<p class="sec-p">波形の異常は圧の数値だけでは捉えられない病態を示します。</p>'+
+    '<div class="wv-grid">'+abnorm.map(function(a){return wvCardHTML(a[0],a[1],a[2],a[3],true);}).join("")+'</div>'+
+  '</div>';
+}
+
+/* ---------- リファレンスタブ ---------- */
+function refHTML(){
+  var rows=[
+    ["右房圧 / CVP","RAP","2 – 6","mmHg",CH.cvp],
+    ["右室圧","RV","15–25 / 0–8","mmHg",CH.pap],
+    ["肺動脈圧","PAP","15–25 / 8–15","mmHg",CH.pap],
+    ["平均肺動脈圧","mPAP","10 – 20","mmHg",CH.pap],
+    ["肺動脈楔入圧","PCWP","6 – 12","mmHg",CH.pcwp],
+    ["心拍出量","CO","4 – 8","L/min",CH.co],
+    ["心係数","CI","2.5 – 4.0","L/min/m²",CH.co],
+    ["1回拍出量","SV","60 – 100","mL",CH.co],
+    ["体血管抵抗","SVR","800 – 1200","dyn·s·cm⁻⁵","#9aa7b3"],
+    ["肺血管抵抗","PVR","< 250 (< 2 Wood)","dyn·s·cm⁻⁵","#9aa7b3"],
+    ["混合静脈血酸素飽和度","SvO₂","65 – 75","%",CH.svo2],
+    ["心仕事量","CPO","> 1.0","W","#9aa7b3"]
+  ];
+  var formulas=[
+    ["MAP","(収縮期 + 2×拡張期) ÷ 3"],["CI","CO ÷ 体表面積"],["SV","CO × 1000 ÷ 心拍数"],
+    ["SVR","(MAP − CVP) × 80 ÷ CO"],["PVR","(平均PA圧 − PCWP) × 80 ÷ CO"],["CPO","MAP × CO ÷ 451"],
+    ["PAPi","(PA収縮期 − PA拡張期) ÷ 右房圧"],["TPG","平均PA圧 − PCWP"]
+  ];
+  var path=[["右房 (RA)","2–6",CH.cvp],["右室 (RV)","25 / 0–8",CH.pap],["肺動脈 (PA)","25 / 8–15",CH.pap],["楔入 (PCWP)","6–12",CH.pcwp]];
+  var pathHTML=path.map(function(p,i){
+    var s='<div style="flex:1 1 120px;background:var(--well);border:1px solid var(--line);border-top:3px solid '+p[2]+';border-radius:9px;padding:12px 14px">'+
+      '<div style="font-size:12px;color:var(--dim)">'+(i+1)+'. '+p[0]+'</div>'+
+      '<div class="mono" style="font-size:18px;font-weight:600;margin-top:4px;color:'+p[2]+'">'+p[1]+'</div>'+
+      '<div style="font-size:10px;color:var(--faint)">mmHg</div></div>';
+    if(i<path.length-1) s+='<div style="align-self:center;color:var(--faint);font-size:18px">→</div>';
+    return s;
+  }).join("");
+  var rowsHTML=rows.map(function(r){
+    return '<tr><td><span class="ch-dot" style="background:'+r[4]+';display:inline-block;margin-right:7px;vertical-align:middle"></span>'+r[0]+'</td>'+
+      '<td class="mono" style="color:var(--dim)">'+r[1]+'</td><td class="mono">'+r[2]+'</td>'+
+      '<td style="color:var(--faint);font-size:11px">'+r[3]+'</td></tr>';
+  }).join("");
+  var fHTML=formulas.map(function(f){
+    return '<tr><td class="mono" style="color:var(--ink);width:70px">'+f[0]+'</td><td style="font-size:12px">'+f[1]+'</td></tr>';
+  }).join("");
+  return '<div class="ref-grid">'+
+    '<div class="card" style="grid-column:1 / -1"><div class="card-h"><h3>カテーテルの走行と各部位の正常圧</h3></div><div class="card-b">'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:stretch">'+pathHTML+'</div>'+
+      '<p class="note">バルーン拡張で右房から肺動脈へ流入。楔入位でバルーンが肺動脈枝を閉塞し、前方の肺静脈・左房圧（≒左室拡張末期圧）を反映します。</p></div></div>'+
+    '<div class="card"><div class="card-h"><h3>正常値</h3></div><div class="card-b" style="padding:0">'+
+      '<table class="tbl"><thead><tr><th>項目</th><th>略</th><th>正常範囲</th><th>単位</th></tr></thead><tbody>'+rowsHTML+'</tbody></table></div></div>'+
+    '<div style="display:flex;flex-direction:column;gap:16px">'+
+      '<div class="card"><div class="card-h"><h3>主な計算式</h3></div><div class="card-b" style="padding:0"><table class="tbl"><tbody>'+fHTML+'</tbody></table></div></div>'+
+      '<div class="card"><div class="card-h"><h3>ショックの血行動態鑑別</h3></div><div class="card-b" style="padding:10px">'+
+        '<table class="matrix"><thead><tr><th>病型</th><th>CVP</th><th>PCWP</th><th>CO</th><th>SVR</th><th>SvO₂</th></tr></thead><tbody>'+
+          '<tr><td>低容量性</td><td class="dn">↓</td><td class="dn">↓</td><td class="dn">↓</td><td class="up">↑</td><td class="dn">↓</td></tr>'+
+          '<tr><td>心原性</td><td class="up">↑</td><td class="up">↑</td><td class="dn">↓</td><td class="up">↑</td><td class="dn">↓</td></tr>'+
+          '<tr><td>血液分布異常性</td><td class="dn">↓</td><td class="dn">↓</td><td class="up">↑</td><td class="dn">↓</td><td class="up">↑</td></tr>'+
+          '<tr><td>閉塞性（タンポナーデ）</td><td class="up">↑</td><td class="up">↑*</td><td class="dn">↓</td><td class="up">↑</td><td class="dn">↓</td></tr>'+
+          '<tr><td>閉塞性（肺塞栓）</td><td class="up">↑</td><td class="nm">→/↓</td><td class="dn">↓</td><td class="up">↑</td><td class="dn">↓</td></tr>'+
+        '</tbody></table>'+
+        '<p class="note">* タンポナーデではCVP・PA拡張期・PCWPが均等化。各矢印は典型的傾向であり、複合病態や治療介入下では変化します。</p></div></div>'+
+    '</div></div>';
+}
+
+/* ---------- ヘッダ・フッタ・初期化 ---------- */
+function headerHTML(){
+  return '<header class="hd-head"><div class="hd-title">'+
+    '<svg class="hd-pulse" viewBox="0 0 68 36"><path d="M0 18 H18 L24 6 L32 30 L40 12 L46 18 H68" fill="none" stroke="'+CH.art+'" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>'+
+    '<div><h1 class="hd-h1">血行動態モニタ <span style="color:var(--ink)">Hemodynamic Assist</span></h1>'+
+    '<p class="hd-sub">動脈圧ライン + スワンガンツカテーテル — 圧・波形から病態と対応を推定</p></div>'+
+    '<span class="hd-chip">教育・臨床支援用 / 最終判断は主治医</span></div>'+
+    '<nav class="hd-tabs">'+
+      '<button class="hd-tab" data-tab="assess" data-on="1">評価</button>'+
+      '<button class="hd-tab" data-tab="waves" data-on="0">波形リファレンス</button>'+
+      '<button class="hd-tab" data-tab="ref" data-on="0">正常値・カテーテル</button>'+
+    '</nav></header>';
+}
+function footerHTML(){
+  return '<div class="disc"><b>免責</b>：本ツールは教育および臨床判断の補助を目的としています。表示される推定・対応の方向性は一般的な枠組みであり、個々の患者の全体像（病歴・身体所見・画像・検査・経時変化・測定の妥当性）を踏まえた評価に代わるものではありません。圧の測定はゼロ点・トランスデューサ高さ・呼吸性変動（呼気終末で読む）・波形のダンピング（スクエア波テスト）に影響されます。薬剤・用量・デバイス適応を含むすべての治療判断は、担当医が責任をもって行ってください。</div>';
+}
+
+function byId(id){ return document.getElementById(id); }
+function qAll(sel){ return Array.prototype.slice.call(document.querySelectorAll(sel)); }
+
+function renderTab(){
+  qAll(".hd-tab").forEach(function(t){ t.setAttribute("data-on", t.getAttribute("data-tab")===state.tab?"1":"0"); });
+  if(state.tab==="assess") buildAssess();
+  else if(state.tab==="waves") main.innerHTML = wavesHTML();
+  else main.innerHTML = refHTML();
+}
+
+app.innerHTML = '<div class="hd-wrap">'+headerHTML()+'<div id="main"></div>'+footerHTML()+'</div>';
+main = byId("main");
+qAll(".hd-tab").forEach(function(t){
+  t.addEventListener("click", function(){ state.tab=t.getAttribute("data-tab"); renderTab(); });
+});
+renderTab();
+
+})();
+</script>
+</body>
+</html>

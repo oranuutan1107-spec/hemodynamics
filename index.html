@@ -22,9 +22,9 @@ html,body{margin:0;padding:0;background:#0B0F14;}
 .hd-sub{color:var(--dim);font-size:11.5px;margin:1px 0 0;letter-spacing:.3px;}
 .hd-chip{margin-left:auto;font-size:10.5px;color:var(--warn);border:1px solid #4a3a1e;
   background:#1d150a;padding:4px 9px;border-radius:999px;letter-spacing:.3px;}
-.hd-tabs{display:flex;gap:2px;margin-top:12px;}
+.hd-tabs{display:flex;gap:2px;margin-top:12px;overflow-x:auto;-webkit-overflow-scrolling:touch;}
 .hd-tab{appearance:none;background:none;border:none;color:var(--dim);font:inherit;
-  font-size:13px;padding:9px 14px;cursor:pointer;border-bottom:2px solid transparent;letter-spacing:.3px;}
+  font-size:13px;padding:9px 14px;cursor:pointer;border-bottom:2px solid transparent;letter-spacing:.3px;white-space:nowrap;flex:none;}
 .hd-tab:hover{color:var(--ink);}
 .hd-tab[data-on="1"]{color:var(--ink);border-bottom-color:#3ea6ff;font-weight:600;}
 .hd-grid{display:grid;grid-template-columns:340px 1fr;gap:16px;margin-top:18px;}
@@ -124,6 +124,35 @@ html,body{margin:0;padding:0;background:#0B0F14;}
 .disc{margin-top:22px;padding:13px 15px;border:1px solid var(--line);border-radius:10px;
   background:var(--well);color:var(--dim);font-size:11.5px;line-height:1.6;}
 .disc b{color:var(--warn);}
+.tap-hint{font-size:10.5px;color:var(--faint);margin:0 2px 11px;}
+.tile[data-param]{cursor:pointer;}
+.tile[data-param]:hover{border-color:#3a536b;background:#10181f;}
+.pr-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+@media(max-width:880px){.pr-grid{grid-template-columns:1fr;}}
+.pr{background:var(--well);border:1px solid var(--line);border-radius:10px;padding:13px 14px;}
+.pr-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:9px;}
+.pr-abbr{font-weight:700;font-size:14px;font-family:ui-monospace,monospace;letter-spacing:.3px;}
+.pr-name{font-size:12px;color:var(--dim);}
+.pr-unit{margin-left:auto;font-size:10.5px;color:var(--faint);}
+.pr-f{font-family:ui-monospace,monospace;font-size:12px;background:#0a1119;border:1px solid var(--line);
+  border-radius:7px;padding:8px 10px;color:var(--ink);margin-bottom:9px;line-height:1.5;}
+.pr-m{font-size:12px;color:var(--ink);line-height:1.55;margin:0;}
+.pr-hl{margin-top:10px;display:grid;gap:5px;}
+.pr-hl div{font-size:11.5px;color:var(--dim);line-height:1.45;}
+.pr-up{color:var(--crit);font-weight:700;}
+.pr-dn{color:#5AA9FF;font-weight:700;}
+.pr-normal{font-size:10.5px;color:var(--faint);margin:9px 0 0;}
+.pm-overlay{position:fixed;inset:0;background:rgba(4,8,12,.74);z-index:50;display:flex;
+  align-items:center;justify-content:center;padding:18px;}
+.pm-box{background:var(--panel);border:1px solid var(--line);border-radius:14px;max-width:440px;width:100%;
+  max-height:86vh;overflow:auto;box-shadow:0 24px 70px rgba(0,0,0,.55);}
+.pm-head{display:flex;align-items:baseline;gap:9px;padding:14px 16px;border-bottom:1px solid var(--line);
+  position:sticky;top:0;background:var(--panel);}
+.pm-abbr{font-family:ui-monospace,monospace;font-weight:700;font-size:18px;letter-spacing:.3px;}
+.pm-close{margin-left:auto;align-self:center;appearance:none;background:var(--panel2);border:1px solid var(--line);
+  color:var(--dim);width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:14px;line-height:1;flex:none;}
+.pm-close:hover{color:var(--ink);border-color:#3a536b;}
+.pm-body{padding:16px;}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;}}
 </style>
 </head>
@@ -178,6 +207,105 @@ var READOUT = [
     { k:"svo2",l:"SvO₂", u:"%", cfg:{range:[65,75],crit:{lo:50,hi:85}},  d:0 }
   ]}
 ];
+
+/* 各パラメータの計算式・意味・臨床的意義 */
+var PARAM_INFO = {
+  sbp:{abbr:"SBP",name:"収縮期血圧",unit:"mmHg",dec:0,color:CH.art,
+    formula:"直接測定（動脈ライン）",normal:"90–140",
+    meaning:"左室収縮で生じる動脈圧の最高値。心拍出量・大動脈の弾性・後負荷を反映する。",
+    high:"後負荷増大・動脈硬化・高拍出状態",low:"ショック・低心拍出・血管拡張"},
+  dbp:{abbr:"DBP",name:"拡張期血圧",unit:"mmHg",dec:0,color:CH.art,
+    formula:"直接測定（動脈ライン）",normal:"60–90",
+    meaning:"拡張期の動脈圧の最低値。主に体血管抵抗を反映し、冠動脈灌流圧（冠血流は拡張期に生じる）の決定因子。",
+    high:"血管収縮・動脈硬化",low:"血管拡張（敗血症等）・大動脈弁逆流"},
+  cvp:{abbr:"CVP / RAP",name:"中心静脈圧 / 右房圧",unit:"mmHg",dec:0,color:CH.cvp,
+    formula:"直接測定（右房 / 上大静脈）",normal:"2–6",
+    meaning:"右心系の前負荷・静脈還流・容量状態の指標。絶対値より変化とトレンド、輸液反応性の評価が重要。",
+    high:"容量過剰・右心不全・肺塞栓・心タンポナーデ・三尖弁疾患",low:"循環血液量減少"},
+  pas:{abbr:"PAs",name:"肺動脈収縮期圧",unit:"mmHg",dec:0,color:CH.pap,
+    formula:"直接測定（肺動脈）",normal:"15–25",
+    meaning:"肺動脈弁狭窄がなければ右室収縮期圧に等しい。肺血管抵抗・肺血流量を反映する。",
+    high:"肺高血圧・肺血流増加",low:"低心拍出・循環血液量減少"},
+  pad:{abbr:"PAd",name:"肺動脈拡張期圧",unit:"mmHg",dec:0,color:CH.pap,
+    formula:"直接測定（肺動脈）",normal:"8–15",
+    meaning:"肺血管床と左房圧を反映。肺血管抵抗が正常なら PAd ≒ PCWP（差 < 5mmHg）。差の開大は肺血管病変を示唆。",
+    high:"肺高血圧・左房圧上昇",low:"循環血液量減少"},
+  pcwp:{abbr:"PCWP / PAOP",name:"肺動脈楔入圧",unit:"mmHg",dec:0,color:CH.pcwp,
+    formula:"直接測定（バルーン楔入）",normal:"6–12",
+    meaning:"バルーンで前方血流を遮断し、肺静脈〜左房圧を反映。左室前負荷・左室拡張末期圧（LVEDP）の指標。肺うっ血の閾値は約18mmHg。",
+    high:"左心不全・容量過剰・僧帽弁疾患",low:"循環血液量減少・前負荷不足"},
+  co:{abbr:"CO",name:"心拍出量",unit:"L/min",dec:1,color:CH.co,
+    formula:"熱希釈法で測定　（CO = SV × 心拍数）",normal:"4–8",
+    meaning:"1分間に心臓が拍出する血液量。全身への酸素供給（DO₂）の主要決定因子。",
+    high:"敗血症・発熱・甲状腺機能亢進",low:"心不全・循環血液量減少・閉塞性病態"},
+  hr:{abbr:"HR",name:"心拍数",unit:"bpm",dec:0,color:"",
+    formula:"直接測定（心電図 / モニタ）",normal:"60–100",
+    meaning:"CO = SV × HR の構成因子。徐脈・頻脈はいずれも心拍出に影響する。",
+    high:"発熱・循環血液量減少・疼痛・頻脈性不整脈",low:"洞性徐脈・房室ブロック・薬剤性"},
+  svo2:{abbr:"SvO₂",name:"混合静脈血酸素飽和度",unit:"%",dec:0,color:CH.svo2,
+    formula:"直接測定（肺動脈採血 / オキシメトリ）",normal:"65–75",
+    meaning:"全身の酸素需給バランス（供給DO₂と消費VO₂の比）を反映。低下は供給不足/消費亢進、上昇は末梢での酸素利用低下を示す。",
+    high:"敗血症・左右シャント・楔入による偽高値・低体温",low:"低心拍出・貧血・低酸素血症・酸素消費亢進"},
+
+  map:{abbr:"MAP",name:"平均動脈圧",unit:"mmHg",dec:0,color:"",
+    formula:"( 収縮期 + 2 × 拡張期 ) ÷ 3",normal:"70–105",
+    meaning:"1心周期の平均動脈圧。臓器灌流圧を最もよく反映する（拡張期が時間的に長いため拡張期側に重みづけ）。一般に ≥ 65 mmHg が灌流維持の目安。",
+    high:"後負荷増大・高血圧",low:"臓器灌流不全（ショック）"},
+  pp:{abbr:"PP",name:"脈圧",unit:"mmHg",dec:0,color:"",
+    formula:"収縮期 − 拡張期",normal:"30–50",
+    meaning:"1回拍出量と大動脈の弾性を反映する。",
+    high:"大動脈弁逆流・高拍出・動脈硬化",low:"狭小化は低1回拍出量（心原性・低容量・心タンポナーデ）"},
+  mpap:{abbr:"mPAP",name:"平均肺動脈圧",unit:"mmHg",dec:0,color:CH.pap,
+    formula:"( PA収縮期 + 2 × PA拡張期 ) ÷ 3",normal:"10–20",
+    meaning:"平均の肺動脈圧。≥ 25 mmHg（新基準では ≥ 20）で肺高血圧と定義される。",
+    high:"肺高血圧・左心不全・肺塞栓",low:"低心拍出・循環血液量減少"},
+  bsa:{abbr:"BSA",name:"体表面積",unit:"m²",dec:2,color:"",
+    formula:"√( 身長cm × 体重kg ÷ 3600 )　（Mosteller法）",normal:"1.5–2.0",
+    meaning:"体格の指標。CI・SVI など体格補正した係数を算出し、体格差を超えた比較を可能にする。",
+    high:"",low:""},
+  ci:{abbr:"CI",name:"心係数",unit:"L/min/m²",dec:2,color:CH.co,
+    formula:"CO ÷ 体表面積（BSA）",normal:"2.5–4.0",
+    meaning:"体格で補正した心拍出量。体格差を超えて心ポンプ機能を評価でき、灌流の指標となる（< 2.2 で低灌流 = cold）。",
+    high:"高拍出状態（敗血症など）",low:"心不全・循環血液量減少・閉塞性病態"},
+  sv:{abbr:"SV",name:"1回拍出量",unit:"mL",dec:0,color:CH.co,
+    formula:"CO × 1000 ÷ 心拍数",normal:"60–100",
+    meaning:"1拍で拍出する血液量。前負荷・後負荷・心収縮力の3要素で決まる。",
+    high:"徐脈での代償・高拍出",low:"心収縮力低下・前負荷不足・後負荷過大"},
+  svi:{abbr:"SVI",name:"1回拍出量係数",unit:"mL/m²",dec:0,color:CH.co,
+    formula:"SV ÷ 体表面積（BSA）",normal:"33–47",
+    meaning:"体格補正した1回拍出量。",high:"",low:""},
+  svr:{abbr:"SVR",name:"体血管抵抗",unit:"dyn·s·cm⁻⁵",dec:0,color:"",
+    formula:"( MAP − CVP ) × 80 ÷ CO",normal:"800–1200",
+    meaning:"左室の後負荷＝体循環の血管抵抗。× 80 は Wood単位から dyn·s·cm⁻⁵ への換算係数。",
+    high:"血管収縮（低容量・心原性の代償・昇圧薬）",low:"血管拡張（敗血症・アナフィラキシー・血管拡張薬）"},
+  svri:{abbr:"SVRI",name:"体血管抵抗係数",unit:"dyn·s·cm⁻⁵·m²",dec:0,color:"",
+    formula:"( MAP − CVP ) × 80 ÷ CI",normal:"1970–2390",
+    meaning:"体格補正した体血管抵抗。",high:"",low:""},
+  pvrW:{abbr:"PVR",name:"肺血管抵抗",unit:"Wood単位",dec:1,color:CH.pap,
+    formula:"( 平均PA圧 − PCWP ) ÷ CO　（× 80 で dyn·s·cm⁻⁵）",normal:"< 2（< 250）",
+    meaning:"右室の後負荷＝肺循環の抵抗。前毛細血管性肺高血圧の鑑別に重要。",
+    high:"肺血管病変・肺塞栓・低酸素性肺血管収縮",low:"通常は問題とならない"},
+  tpg:{abbr:"TPG",name:"経肺圧較差",unit:"mmHg",dec:0,color:CH.pap,
+    formula:"平均PA圧 − PCWP",normal:"< 12",
+    meaning:"肺血管床を通る圧勾配。肺高血圧における肺血管成分の関与を評価する。",
+    high:"肺血管リモデリング／複合性後毛細血管性PH（> 12）",low:"左房圧上昇が主体（孤立性後毛細血管性）"},
+  dpg:{abbr:"DPG",name:"拡張期圧較差",unit:"mmHg",dec:0,color:CH.pap,
+    formula:"PA拡張期 − PCWP",normal:"< 7",
+    meaning:"肺血管リモデリングの指標。左心疾患に伴う肺高血圧の病型分類に用いる。",
+    high:"前毛細血管成分の関与を示唆（≥ 7）",low:"後毛細血管性（左心）が主体"},
+  papi:{abbr:"PAPi",name:"肺動脈拍動係数",unit:"指数",dec:2,color:"",
+    formula:"( PA収縮期 − PA拡張期 ) ÷ 右房圧",normal:"> 1.85",
+    meaning:"右室の拍出能を反映する。低値は右室不全を示唆し、右室補助の必要性や予後の指標となる（下壁梗塞・LVAD周術期で重視）。",
+    high:"右室機能が保たれている",low:"右室不全のリスク（< 1.0 前後）"},
+  raPcwp:{abbr:"RAP/PCWP",name:"右房圧 / 楔入圧 比",unit:"比",dec:2,color:"",
+    formula:"CVP ÷ PCWP",normal:"< 0.63",
+    meaning:"右心系と左心系の充満圧の比。心タンポナーデでは均等化により ≒ 1 となる。",
+    high:"右室機能障害（右室梗塞・右心不全）（> 0.63）",low:"左室充満圧が優位"},
+  cpo:{abbr:"CPO",name:"心仕事量",unit:"W",dec:2,color:"",
+    formula:"MAP × CO ÷ 451",normal:"> 1.0",
+    meaning:"心臓が生み出す血行力学的パワー。心ポンプ機能の総合指標で、< 0.6 W は心原性ショックの強力な予後不良因子。",
+    high:"良好な心機能",low:"心原性ショック・予後不良（< 0.6）"}
+};
 
 /* ---------- ユーティリティ ---------- */
 function num(s){ if(s===""||s===null||s===undefined) return null; var n=parseFloat(s); return isFinite(n)?n:null; }
@@ -449,11 +577,11 @@ function assessShellHTML(){
     '</div></div>';
 }
 function readoutHTML(m){
-  return READOUT.map(function(g){
+  var groups = READOUT.map(function(g){
     var tiles=g.items.map(function(it){
       var s=statusOf(m[it.k],it.cfg);
       var ac = s.indexOf("crit")===0?"var(--crit)":(s==="ok"||s==="na")?"transparent":"var(--warn)";
-      return '<div class="tile'+(s==="na"?" na":"")+'">'+
+      return '<div class="tile'+(s==="na"?" na":"")+'" data-param="'+it.k+'">'+
         '<div class="tile-l"><span>'+it.l+'</span><span class="arrow" style="color:'+ac+'">'+stArrow(s)+'</span></div>'+
         '<div class="tile-v mono '+stClass(s)+'">'+fmt(m[it.k],it.d)+'</div>'+
         '<div class="tile-u">'+it.u+'</div>'+
@@ -461,6 +589,7 @@ function readoutHTML(m){
     }).join("");
     return '<div class="tile-grp"><p class="tile-grp-h">'+g.h+'</p><div class="tiles">'+tiles+'</div></div>';
   }).join("");
+  return '<p class="tap-hint">▸ 各指標をタップすると計算式と意味を表示します</p>'+groups;
 }
 function quadMapSVG(m,q){
   var W=280,H=280,P=34, xMin=0,xMax=36,yMin=0.5,yMax=5;
@@ -560,6 +689,12 @@ function buildAssess(){
     c.checked = !!state.tg[c.getAttribute("data-tg")];
     c.addEventListener("change", function(e){ state.tg[e.target.getAttribute("data-tg")]=e.target.checked; renderResults(); });
   });
+  // 指標タップで詳細モーダル（読み出し領域にイベント委譲）
+  var rb=byId("readout-body");
+  if(rb) rb.addEventListener("click", function(e){
+    var t=e.target.closest?e.target.closest("[data-param]"):null;
+    if(t) openParamModal(t.getAttribute("data-param"));
+  });
   renderResults();
 }
 
@@ -654,6 +789,63 @@ function refHTML(){
     '</div></div>';
 }
 
+/* ---------- パラメータ計算式・意味 ---------- */
+function prItem(key){
+  var p=PARAM_INFO[key];
+  var hl="";
+  if(p.high||p.low){
+    hl='<div class="pr-hl">'+
+      (p.high?'<div><span class="pr-up">▲ 上昇</span> — '+p.high+'</div>':'')+
+      (p.low?'<div><span class="pr-dn">▼ 低下</span> — '+p.low+'</div>':'')+'</div>';
+  }
+  return '<div class="pr"><div class="pr-h">'+
+    '<span class="pr-abbr" style="color:'+(p.color||"var(--ink)")+'">'+p.abbr+'</span>'+
+    '<span class="pr-name">'+p.name+'</span><span class="pr-unit">'+p.unit+'</span></div>'+
+    '<div class="pr-f">'+p.formula+'</div>'+
+    '<p class="pr-m">'+p.meaning+'</p>'+hl+
+    '<p class="pr-normal">正常値 '+p.normal+' '+p.unit+'</p></div>';
+}
+function paramRefHTML(){
+  var measured=["sbp","dbp","cvp","pas","pad","pcwp","co","hr","svo2"];
+  var derived=["map","pp","mpap","bsa","ci","sv","svi","svr","svri","pvrW","tpg","dpg","papi","raPcwp","cpo"];
+  return '<div style="margin-top:18px">'+
+    '<p class="sec-h">測定パラメータ（カテーテル / モニタが直接計測する値）</p>'+
+    '<p class="sec-p">動脈圧ラインとスワンガンツカテーテルから得られる一次データです。</p>'+
+    '<div class="pr-grid">'+measured.map(prItem).join("")+'</div>'+
+    '<p class="sec-h" style="margin-top:24px">算出パラメータ（測定値から計算される値）</p>'+
+    '<p class="sec-p">一次データから導かれ、心機能・前後負荷・灌流をより直接的に表します。式中の記号は上の測定値に対応します。</p>'+
+    '<div class="pr-grid">'+derived.map(prItem).join("")+'</div>'+
+  '</div>';
+}
+function openParamModal(key){
+  var p=PARAM_INFO[key]; if(!p) return;
+  var m=compute(state.raw);
+  var val=(m[key]===null||m[key]===undefined)?"—":m[key].toFixed(p.dec);
+  var hl="";
+  if(p.high||p.low){
+    hl='<div class="pr-hl" style="margin-top:12px">'+
+      (p.high?'<div><span class="pr-up">▲ 上昇</span> — '+p.high+'</div>':'')+
+      (p.low?'<div><span class="pr-dn">▼ 低下</span> — '+p.low+'</div>':'')+'</div>';
+  }
+  byId("pm-content").innerHTML=
+    '<div class="pm-head"><span class="pm-abbr" style="color:'+(p.color||"var(--ink)")+'">'+p.abbr+'</span>'+
+      '<span style="font-size:12px;color:var(--dim)">'+p.name+'</span>'+
+      '<button class="pm-close" id="pm-x">✕</button></div>'+
+    '<div class="pm-body">'+
+      '<div style="display:flex;align-items:baseline;gap:8px;margin-bottom:15px">'+
+        '<span class="mono" style="font-size:27px;font-weight:600">'+val+'</span>'+
+        '<span style="font-size:12px;color:var(--faint)">'+p.unit+'</span>'+
+        '<span class="pr-normal" style="margin:0 0 0 auto">正常 '+p.normal+'</span></div>'+
+      '<p class="tile-grp-h" style="margin-bottom:7px">計算式</p>'+
+      '<div class="pr-f">'+p.formula+'</div>'+
+      '<p class="tile-grp-h" style="margin:13px 0 7px">意味・臨床的意義</p>'+
+      '<p class="pr-m">'+p.meaning+'</p>'+hl+
+    '</div>';
+  byId("pm-overlay").style.display="flex";
+  byId("pm-x").addEventListener("click", closeModal);
+}
+function closeModal(){ byId("pm-overlay").style.display="none"; }
+
 /* ---------- ヘッダ・フッタ・初期化 ---------- */
 function headerHTML(){
   return '<header class="hd-head"><div class="hd-title">'+
@@ -665,6 +857,7 @@ function headerHTML(){
       '<button class="hd-tab" data-tab="assess" data-on="1">評価</button>'+
       '<button class="hd-tab" data-tab="waves" data-on="0">波形リファレンス</button>'+
       '<button class="hd-tab" data-tab="ref" data-on="0">正常値・カテーテル</button>'+
+      '<button class="hd-tab" data-tab="params" data-on="0">計算式・意味</button>'+
     '</nav></header>';
 }
 function footerHTML(){
@@ -678,14 +871,18 @@ function renderTab(){
   qAll(".hd-tab").forEach(function(t){ t.setAttribute("data-on", t.getAttribute("data-tab")===state.tab?"1":"0"); });
   if(state.tab==="assess") buildAssess();
   else if(state.tab==="waves") main.innerHTML = wavesHTML();
-  else main.innerHTML = refHTML();
+  else if(state.tab==="ref") main.innerHTML = refHTML();
+  else main.innerHTML = paramRefHTML();
 }
 
-app.innerHTML = '<div class="hd-wrap">'+headerHTML()+'<div id="main"></div>'+footerHTML()+'</div>';
+app.innerHTML = '<div class="hd-wrap">'+headerHTML()+'<div id="main"></div>'+footerHTML()+'</div>'+
+  '<div id="pm-overlay" class="pm-overlay" style="display:none"><div class="pm-box" id="pm-content"></div></div>';
 main = byId("main");
 qAll(".hd-tab").forEach(function(t){
   t.addEventListener("click", function(){ state.tab=t.getAttribute("data-tab"); renderTab(); });
 });
+byId("pm-overlay").addEventListener("click", function(e){ if(e.target.id==="pm-overlay") closeModal(); });
+document.addEventListener("keydown", function(e){ if(e.key==="Escape") closeModal(); });
 renderTab();
 
 })();
